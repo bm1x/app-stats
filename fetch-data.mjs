@@ -1,0 +1,346 @@
+/**
+ * Reads App Store Connect and writes data.json for the widget to fetch.
+ * Runs in GitHub Actions. No npm dependencies.
+ *
+ * Environment (set as GitHub repository secrets):
+ *   ASC_KEY_ID         Key ID from App Store Connect
+ *   ASC_ISSUER_ID      Issuer ID from App Store Connect
+ *   ASC_PRIVATE_KEY    Contents of the .p8 file, BEGIN/END lines included
+ *   ASC_VENDOR_NUMBER  Optional. Without it, app status still works but
+ *                      download numbers are skipped.
+ */
+import { readFileSync, writeFileSync } from "node:fs";
+import { gunzipSync } from "node:zlib";
+
+const ASC_BASE = "https://api.appstoreconnect.apple.com";
+const OUT = "data.json";
+const HISTORY_DAYS = 30;
+const ALWAYS_REFETCH = 3; // Apple sometimes restates the most recent days
+const RETRY_UNPUBLISHED_WITHIN = 7; // after a week, an absent report is never coming
+
+const { ASC_KEY_ID, ASC_ISSUER_ID, ASC_PRIVATE_KEY, ASC_VENDOR_NUMBER } = process.env;
+
+for (const [name, value] of Object.entries({ ASC_KEY_ID, ASC_ISSUER_ID, ASC_PRIVATE_KEY })) {
+  if (!value) {
+    console.error(`Missing secret ${name}. Add it under Settings > Secrets and variables > Actions.`);
+    process.exit(1);
+  }
+}
+
+/* ------------------------------------------------------------------ auth */
+
+const utf8 = (s) => new TextEncoder().encode(s);
+
+function b64url(bytes) {
+  return Buffer.from(bytes).toString("base64url");
+}
+
+async function signToken() {
+  const body = ASC_PRIVATE_KEY.replace(/-----[A-Z ]+-----/g, "").replace(/\s+/g, "");
+  if (!body) throw new Error("ASC_PRIVATE_KEY does not look like a PEM private key.");
+
+  const key = await crypto.subtle.importKey(
+    "pkcs8",
+    Buffer.from(body, "base64"),
+    { name: "ECDSA", namedCurve: "P-256" },
+    false,
+    ["sign"],
+  );
+
+  const now = Math.floor(Date.now() / 1000);
+  const header = { alg: "ES256", kid: ASC_KEY_ID, typ: "JWT" };
+  const payload = { iss: ASC_ISSUER_ID, iat: now, exp: now + 900, aud: "appstoreconnect-v1" };
+  const input = `${b64url(utf8(JSON.stringify(header)))}.${b64url(utf8(JSON.stringify(payload)))}`;
+
+  // WebCrypto signs ECDSA as raw r||s, which is what JWS needs. Converting to
+  // DER here is the usual cause of a 401 from Apple.
+  const sig = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, utf8(input));
+  return `${input}.${b64url(sig)}`;
+}
+
+let token = null;
+async function ascGet(path, accept = "application/json") {
+  token ??= await signToken();
+  const url = path.startsWith("http") ? path : `${ASC_BASE}${path}`;
+  return fetch(url, { headers: { Authorization: `Bearer ${token}`, Accept: accept } });
+}
+
+function describeError(status, body, path) {
+  let detail = "";
+  try {
+    const parsed = JSON.parse(body);
+    if (Array.isArray(parsed.errors)) {
+      detail = parsed.errors.map((e) => [e.title, e.detail].filter(Boolean).join(": ")).join(" | ");
+    }
+  } catch {
+    detail = body.slice(0, 200);
+  }
+  const hint =
+    status === 401
+      ? " Check ASC_KEY_ID and ASC_ISSUER_ID, and that ASC_PRIVATE_KEY holds the whole .p8 file."
+      : status === 403
+        ? " The key's role may not cover this. Sales reports need Sales and Reports, or Admin."
+        : "";
+  return `App Store Connect returned ${status} for ${path}.${detail ? ` ${detail}` : ""}${hint}`;
+}
+
+async function ascJson(path) {
+  const res = await ascGet(path);
+  if (!res.ok) throw new Error(describeError(res.status, await res.text().catch(() => ""), path));
+  return res.json();
+}
+
+/* ------------------------------------------------------------------ apps */
+
+const LIVE = new Set(["READY_FOR_DISTRIBUTION", "READY_FOR_SALE"]);
+
+const pretty = (code) =>
+  code
+    .toLowerCase()
+    .split("_")
+    .map((w) => w[0].toUpperCase() + w.slice(1))
+    .join(" ");
+
+async function loadApps() {
+  const apps = [];
+  let next = "/v1/apps?fields[apps]=name,bundleId,sku&limit=200";
+  while (next && apps.length < 400) {
+    const page = await ascJson(next);
+    for (const item of page.data ?? []) {
+      apps.push({
+        appleId: item.id,
+        name: item.attributes?.name ?? null,
+        bundleId: item.attributes?.bundleId ?? null,
+        sku: item.attributes?.sku ?? null,
+      });
+    }
+    next = page.links?.next ?? null;
+  }
+
+  for (const app of apps) {
+    try {
+      const page = await ascJson(
+        `/v1/apps/${app.appleId}/appStoreVersions?limit=1` +
+          `&fields[appStoreVersions]=versionString,appVersionState,appStoreState,platform`,
+      );
+      const v = (page.data ?? [])[0];
+      if (!v) {
+        Object.assign(app, { version: null, status: "No version yet", live: false });
+        continue;
+      }
+      // appStoreState is deprecated in favour of appVersionState, and a
+      // response may carry either or both. Prefer the current field.
+      const state = v.attributes?.appVersionState || v.attributes?.appStoreState || null;
+      Object.assign(app, {
+        version: v.attributes?.versionString ?? null,
+        platform: v.attributes?.platform ?? null,
+        status: state ? pretty(state) : "Unknown",
+        statusCode: state,
+        live: state ? LIVE.has(state) : false,
+      });
+    } catch (err) {
+      console.error(`  status for ${app.name}: ${err.message}`);
+      Object.assign(app, { version: null, status: "Unknown", live: false });
+    }
+  }
+
+  return apps;
+}
+
+/* ------------------------------------------------------------- downloads */
+
+const isoDay = (daysAgo) =>
+  new Date(Date.now() - daysAgo * 86400000).toISOString().slice(0, 10);
+
+/** Codes starting 1 are first-time downloads, 3 redownloads, 7 updates. */
+const bucket = (type) =>
+  type[0] === "1" ? "first" : type[0] === "3" ? "re" : type[0] === "7" ? "update" : "other";
+
+function parseTsv(tsv) {
+  const lines = tsv.split(/\r?\n/).filter((l) => l.trim());
+  if (lines.length < 2) return [];
+  const header = lines[0].split("\t").map((h) => h.trim());
+  const at = (name) => header.indexOf(name);
+  const [iType, iUnits, iTitle, iSku, iId] = [
+    at("Product Type Identifier"),
+    at("Units"),
+    at("Title"),
+    at("SKU"),
+    at("Apple Identifier"),
+  ];
+
+  return lines.slice(1).map((line) => {
+    const f = line.split("\t");
+    const units = Number(iUnits >= 0 ? f[iUnits] : 0);
+    return {
+      type: iType >= 0 ? (f[iType] ?? "").trim() : "",
+      units: Number.isFinite(units) ? units : 0,
+      title: iTitle >= 0 ? (f[iTitle] ?? "").trim() : "",
+      sku: iSku >= 0 ? (f[iSku] ?? "").trim() : "",
+      appleId: iId >= 0 ? (f[iId] ?? "").trim() : "",
+    };
+  });
+}
+
+async function reportForDay(day) {
+  const base = {
+    "filter[frequency]": "DAILY",
+    "filter[reportType]": "SALES",
+    "filter[reportSubType]": "SUMMARY",
+    "filter[vendorNumber]": ASC_VENDOR_NUMBER,
+    "filter[reportDate]": day,
+  };
+
+  // Apple has required filter[version] on some accounts and rejected it on
+  // others, so try the documented values and then without it.
+  for (const version of ["1_1", "1_0", null]) {
+    const params = new URLSearchParams(base);
+    if (version) params.set("filter[version]", version);
+
+    const res = await ascGet(`/v1/salesReports?${params}`, "application/a-gzip");
+    if (res.status === 404) return { day, rows: [], published: false };
+    if (res.ok) {
+      const buf = Buffer.from(await res.arrayBuffer());
+      return { day, rows: parseTsv(gunzipSync(buf).toString("utf8")), published: true };
+    }
+    if (res.status !== 400) {
+      throw new Error(describeError(res.status, await res.text().catch(() => ""), "/v1/salesReports"));
+    }
+  }
+  throw new Error(`Could not read the sales report for ${day}.`);
+}
+
+function summarise(rows) {
+  const perApp = {};
+  let first = 0;
+  let re = 0;
+  for (const row of rows) {
+    const b = bucket(row.type);
+    if (b !== "first" && b !== "re") continue;
+    const key = row.appleId || row.sku || row.title || "unknown";
+    perApp[key] ??= { first: 0, re: 0 };
+    if (b === "first") {
+      perApp[key].first += row.units;
+      first += row.units;
+    } else {
+      perApp[key].re += row.units;
+      re += row.units;
+    }
+  }
+  return { first, re, perApp };
+}
+
+/* ------------------------------------------------------------------ main */
+
+function readPrevious() {
+  try {
+    return JSON.parse(readFileSync(OUT, "utf8"));
+  } catch {
+    return null;
+  }
+}
+
+const previous = readPrevious();
+const knownDays = new Map((previous?.daily ?? []).map((d) => [d.date, d]));
+
+/**
+ * A day is settled once Apple has published it and it is no longer recent
+ * enough to be restated. A day Apple never published is settled too, after a
+ * week — otherwise every day before an app launched is refetched forever.
+ */
+function isSettled(cached, index) {
+  if (!cached) return false;
+  if (index < ALWAYS_REFETCH) return false;
+  if (!cached.published) return index >= RETRY_UNPUBLISHED_WITHIN;
+  return true;
+}
+
+console.log("Reading apps...");
+const apps = await loadApps();
+console.log(`  ${apps.length} app(s)`);
+
+const daily = [];
+let downloadsError = null;
+
+if (!ASC_VENDOR_NUMBER) {
+  console.log("No ASC_VENDOR_NUMBER set, skipping downloads.");
+  downloadsError = "No vendor number set, so download numbers are unavailable.";
+} else {
+  console.log("Reading downloads...");
+  // Day 0 is today, whose report does not exist yet.
+  const wanted = Array.from({ length: HISTORY_DAYS }, (_, i) => isoDay(i + 1));
+  let failures = 0;
+
+  for (const [index, day] of wanted.entries()) {
+    const cached = knownDays.get(day);
+    if (isSettled(cached, index)) {
+      daily.push(cached);
+      continue;
+    }
+    try {
+      const report = await reportForDay(day);
+      const { first, re, perApp } = summarise(report.rows);
+      daily.push({
+        date: day,
+        firstTime: first,
+        redownloads: re,
+        total: first + re,
+        published: report.published,
+        perApp,
+      });
+      if (!report.published) console.log(`  ${day}: not published yet`);
+    } catch (err) {
+      failures++;
+      console.error(`  ${day}: ${err.message}`);
+      if (cached) daily.push(cached);
+      // One bad day is noise; a wall of them is a real problem worth surfacing.
+      if (failures >= 3) {
+        downloadsError = err.message;
+        break;
+      }
+    }
+  }
+}
+
+daily.sort((a, b) => (a.date < b.date ? -1 : 1));
+
+const windowSum = (days, pick) =>
+  daily.slice(-days).reduce((sum, d) => sum + (pick(d) || 0), 0);
+
+const perAppWindow = (appleId, sku, days) =>
+  daily.slice(-days).reduce((sum, d) => {
+    const entry = d.perApp?.[appleId] ?? d.perApp?.[sku];
+    return sum + (entry?.first ?? 0);
+  }, 0);
+
+const published = daily.filter((d) => d.published);
+const latestDay = published.length ? published[published.length - 1].date : null;
+const latest = published[published.length - 1];
+
+for (const app of apps) {
+  app.downloads = {
+    latestDay: latest ? (latest.perApp?.[app.appleId]?.first ?? latest.perApp?.[app.sku]?.first ?? 0) : null,
+    last7: perAppWindow(app.appleId, app.sku, 7),
+    last30: perAppWindow(app.appleId, app.sku, 30),
+  };
+}
+
+apps.sort((a, b) => (b.downloads.last30 ?? 0) - (a.downloads.last30 ?? 0));
+
+const data = {
+  updated: new Date().toISOString(),
+  latestDay,
+  totals: {
+    latestDay: latest ? latest.firstTime : null,
+    last7: windowSum(7, (d) => d.firstTime),
+    last30: windowSum(30, (d) => d.firstTime),
+    redownloads7: windowSum(7, (d) => d.redownloads),
+  },
+  apps: apps.map(({ sku, statusCode, ...rest }) => rest),
+  daily: daily.map(({ perApp, ...rest }) => rest),
+  ...(downloadsError ? { downloadsError } : {}),
+  note: "Apple publishes each day's sales report the next morning, so today is never included.",
+};
+
+writeFileSync(OUT, `${JSON.stringify(data, null, 2)}\n`);
+console.log(`Wrote ${OUT}: ${apps.length} app(s), ${published.length} day(s) of downloads.`);
