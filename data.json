@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-22T14:08:10.538Z",
+  "updated": "2026-12-22T14:13:13.005Z",
   "latestDay": "2026-12-20",
   "totals": {
     "latestDay": 8,
@@ -14,22 +14,28 @@
       "bundleId": "app.belra.mobile",
       "version": "1.0.1",
       "platform": "IOS",
-      "status": "Ready For Distribution",
       "live": true,
+      "liveVersion": "1.0.1",
+      "pendingVersion": null,
+      "pendingStatus": null,
+      "status": "Live on the App Store",
       "downloads": {
         "latestDay": 5,
-        "last7": 7,
-        "last30": 7
+        "last7": 5,
+        "last30": 5
       }
     },
     {
       "appleId": "6848826577",
       "name": "Dotto: Dots and Boxes",
       "bundleId": "com.dottogames.dotto",
-      "version": "1.0.1",
+      "version": "1.0.0",
       "platform": "IOS",
-      "status": "Prepare For Submission",
-      "live": false,
+      "live": true,
+      "liveVersion": "1.0.0",
+      "pendingVersion": "1.0.1",
+      "pendingStatus": "Prepare For Submission",
+      "status": "Prepare For Submission · 1.0.0 live",
       "downloads": {
         "latestDay": 3,
         "last7": 3,
@@ -42,8 +48,11 @@
       "bundleId": "com.dottogames.daily",
       "version": "1.0.0",
       "platform": "IOS",
-      "status": "Prepare For Submission",
       "live": false,
+      "liveVersion": null,
+      "pendingVersion": "1.0.0",
+      "pendingStatus": "Prepare For Submission",
+      "status": "Prepare For Submission",
       "downloads": {
         "latestDay": 0,
         "last7": 0,
@@ -52,6 +61,167 @@
     }
   ],
   "daily": [
+    {
+      "date": "2026-11-22",
+      "firstTime": 0,
+      "redownloads": 0,
+      "total": 0,
+      "published": false
+    },
+    {
+      "date": "2026-11-23",
+      "firstTime": 0,
+      "redownloads": 0,
+      "total": 0,
+      "published": false
+    },
+    {
+      "date": "2026-11-24",
+      "firstTime": 0,
+      "redownloads": 0,
+      "total": 0,
+      "published": false
+    },
+    {
+      "date": "2026-11-25",
+      "firstTime": 0,
+      "redownloads": 0,
+      "total": 0,
+      "published": false
+    },
+    {
+      "date": "2026-11-26",
+      "firstTime": 0,
+      "redownloads": 0,
+      "total": 0,
+      "published": false
+    },
+    {
+      "date": "2026-11-27",
+      "firstTime": 0,
+      "redownloads": 0,
+      "total": 0,
+      "published": false
+    },
+    {
+      "date": "2026-11-28",
+      "firstTime": 0,
+      "redownloads": 0,
+      "total": 0,
+      "published": false
+    },
+    {
+      "date": "2026-11-29",
+      "firstTime": 0,
+      "redownloads": 0,
+      "total": 0,
+      "published": false
+    },
+    {
+      "date": "2026-11-30",
+      "firstTime": 0,
+      "redownloads": 0,
+      "total": 0,
+      "published": false
+    },
+    {
+      "date": "2026-12-01",
+      "firstTime": 0,
+      "redownloads": 0,
+      "total": 0,
+      "published": false
+    },
+    {
+      "date": "2026-12-02",
+      "firstTime": 0,
+      "redownloads": 0,
+      "total": 0,
+      "published": false
+    },
+    {
+      "date": "2026-12-03",
+      "firstTime": 0,
+      "redownloads": 0,
+      "total": 0,
+      "published": false
+    },
+    {
+      "date": "2026-12-04",
+      "firstTime": 0,
+      "redownloads": 0,
+      "total": 0,
+      "published": false
+    },
+    {
+      "date": "2026-12-05",
+      "firstTime": 0,
+      "redownloads": 0,
+      "total": 0,
+      "published": false
+    },
+    {
+      "date": "2026-12-06",
+      "firstTime": 0,
+      "redownloads": 0,
+      "total": 0,
+      "published": false
+    },
+    {
+      "date": "2026-12-07",
+      "firstTime": 0,
+      "redownloads": 0,
+      "total": 0,
+      "published": false
+    },
+    {
+      "date": "2026-12-08",
+      "firstTime": 0,
+      "redownloads": 0,
+      "total": 0,
+      "published": false
+    },
+    {
+      "date": "2026-12-09",
+      "firstTime": 0,
+      "redownloads": 0,
+      "total": 0,
+      "published": false
+    },
+    {
+      "date": "2026-12-10",
+      "firstTime": 0,
+      "redownloads": 0,
+      "total": 0,
+      "published": false
+    },
+    {
+      "date": "2026-12-11",
+      "firstTime": 0,
+      "redownloads": 0,
+      "total": 0,
+      "published": false
+    },
+    {
+      "date": "2026-12-12",
+      "firstTime": 0,
+      "redownloads": 0,
+      "total": 0,
+      "published": false
+    },
+    {
+      "date": "2026-12-13",
+      "firstTime": 0,
+      "redownloads": 0,
+      "total": 0,
+      "published": false
+    },
+    {
+      "date": "2026-12-14",
+      "firstTime": 0,
+      "redownloads": 0,
+      "total": 0,
+      "published": false
+    },
     {
       "date": "2026-12-15",
       "firstTime": 1,
@@ -102,6 +272,5 @@
       "published": false
     }
   ],
-  "downloadsError": "Could not read the sales report for 2026-12-12.",
   "note": "Apple publishes each day's sales report the next morning, so today is never included."
 }
