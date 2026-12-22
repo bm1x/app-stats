@@ -92,7 +92,16 @@ async function ascJson(path) {
 
 /* ------------------------------------------------------------------ apps */
 
-const LIVE = new Set(["READY_FOR_DISTRIBUTION", "READY_FOR_SALE"]);
+// On the App Store right now.
+const LIVE = new Set(["READY_FOR_DISTRIBUTION", "READY_FOR_SALE", "PREORDER_READY_FOR_SALE"]);
+
+// Superseded or withdrawn: not live, and not work in progress either.
+const INACTIVE = new Set([
+  "REPLACED_WITH_NEW_VERSION",
+  "REMOVED_FROM_SALE",
+  "DEVELOPER_REMOVED_FROM_SALE",
+  "NOT_APPLICABLE",
+]);
 
 const pretty = (code) =>
   code
@@ -119,28 +128,59 @@ async function loadApps() {
 
   for (const app of apps) {
     try {
+      // Several versions, not just the newest: an app that is live while a new
+      // version is being drafted has the draft as its newest row, and reading
+      // only that would report a live app as not live.
       const page = await ascJson(
-        `/v1/apps/${app.appleId}/appStoreVersions?limit=1` +
+        `/v1/apps/${app.appleId}/appStoreVersions?limit=10` +
           `&fields[appStoreVersions]=versionString,appVersionState,appStoreState,platform`,
       );
-      const v = (page.data ?? [])[0];
-      if (!v) {
-        Object.assign(app, { version: null, status: "No version yet", live: false });
-        continue;
-      }
-      // appStoreState is deprecated in favour of appVersionState, and a
-      // response may carry either or both. Prefer the current field.
-      const state = v.attributes?.appVersionState || v.attributes?.appStoreState || null;
-      Object.assign(app, {
+
+      const versions = (page.data ?? []).map((v) => ({
         version: v.attributes?.versionString ?? null,
         platform: v.attributes?.platform ?? null,
-        status: state ? pretty(state) : "Unknown",
-        statusCode: state,
-        live: state ? LIVE.has(state) : false,
+        // appStoreState is deprecated in favour of appVersionState, and a
+        // response may carry either or both. Prefer the current field.
+        state: v.attributes?.appVersionState || v.attributes?.appStoreState || null,
+      }));
+
+      if (!versions.length) {
+        Object.assign(app, {
+          version: null, status: "No version yet", live: false,
+          liveVersion: null, pendingVersion: null, pendingStatus: null,
+        });
+        continue;
+      }
+
+      const live = versions.find((v) => v.state && LIVE.has(v.state)) ?? null;
+      const pending =
+        versions.find((v) => v.state && !LIVE.has(v.state) && !INACTIVE.has(v.state)) ?? null;
+
+      // The headline the widget shows: what is happening now matters more than
+      // the fact that an already-live app is still live.
+      const status = pending
+        ? live
+          ? `${pretty(pending.state)} · ${live.version} live`
+          : pretty(pending.state)
+        : live
+          ? "Live on the App Store"
+          : pretty(versions[0].state ?? "UNKNOWN");
+
+      Object.assign(app, {
+        version: live?.version ?? versions[0].version ?? null,
+        platform: versions[0].platform ?? null,
+        live: Boolean(live),
+        liveVersion: live?.version ?? null,
+        pendingVersion: pending?.version ?? null,
+        pendingStatus: pending ? pretty(pending.state) : null,
+        status,
       });
     } catch (err) {
       console.error(`  status for ${app.name}: ${err.message}`);
-      Object.assign(app, { version: null, status: "Unknown", live: false });
+      Object.assign(app, {
+        version: null, status: "Unknown", live: false,
+        liveVersion: null, pendingVersion: null, pendingStatus: null,
+      });
     }
   }
 
@@ -182,6 +222,9 @@ function parseTsv(tsv) {
   });
 }
 
+/** The filter[version] spelling this account accepts, once one has worked. */
+let workingVersion;
+
 async function reportForDay(day) {
   const base = {
     "filter[frequency]": "DAILY",
@@ -192,22 +235,37 @@ async function reportForDay(day) {
   };
 
   // Apple has required filter[version] on some accounts and rejected it on
-  // others, so try the documented values and then without it.
-  for (const version of ["1_1", "1_0", null]) {
+  // others, so try the documented values and then without it. Once a spelling
+  // has worked, reuse it: a later 400 then means Apple has no report for that
+  // date, and there is no point asking twice more to find that out.
+  let detail = "";
+  const spellings = workingVersion === undefined ? ["1_1", "1_0", null] : [workingVersion];
+
+  for (const version of spellings) {
     const params = new URLSearchParams(base);
     if (version) params.set("filter[version]", version);
 
     const res = await ascGet(`/v1/salesReports?${params}`, "application/a-gzip");
     if (res.status === 404) return { day, rows: [], published: false };
     if (res.ok) {
+      workingVersion = version;
       const buf = Buffer.from(await res.arrayBuffer());
       return { day, rows: parseTsv(gunzipSync(buf).toString("utf8")), published: true };
     }
+
+    const body = await res.text().catch(() => "");
+    // Anything but a 400 is a real problem: bad credentials, a wrong vendor
+    // number, rate limiting. Those are worth stopping for.
     if (res.status !== 400) {
-      throw new Error(describeError(res.status, await res.text().catch(() => ""), "/v1/salesReports"));
+      throw new Error(describeError(res.status, body, "/v1/salesReports"));
     }
+    detail = body;
   }
-  throw new Error(`Could not read the sales report for ${day}.`);
+
+  // Every spelling came back 400. Apple answers that way for a date it has no
+  // report for at all — days before the first app shipped, and quiet days — so
+  // this is an ordinary empty day, not a failure.
+  return { day, rows: [], published: false, detail };
 }
 
 function summarise(rows) {
@@ -261,6 +319,7 @@ console.log(`  ${apps.length} app(s)`);
 
 const daily = [];
 let downloadsError = null;
+let loggedDetail = false;
 
 if (!ASC_VENDOR_NUMBER) {
   console.log("No ASC_VENDOR_NUMBER set, skipping downloads.");
@@ -288,7 +347,15 @@ if (!ASC_VENDOR_NUMBER) {
         published: report.published,
         perApp,
       });
-      if (!report.published) console.log(`  ${day}: not published yet`);
+      if (!report.published) {
+        console.log(`  ${day}: no report`);
+        // Log Apple's own wording once, so an unexpected cause is visible in
+        // the run log without 30 repeats of it.
+        if (report.detail && !loggedDetail) {
+          loggedDetail = true;
+          console.log(`    (Apple said: ${report.detail.slice(0, 200)})`);
+        }
+      }
     } catch (err) {
       failures++;
       console.error(`  ${day}: ${err.message}`);
