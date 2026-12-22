@@ -17,6 +17,9 @@ const OUT = "data.json";
 const HISTORY_DAYS = 30;
 const ALWAYS_REFETCH = 3; // Apple sometimes restates the most recent days
 const RETRY_UNPUBLISHED_WITHIN = 7; // after a week, an absent report is never coming
+const MAX_MONTHS = 60; // how far back the lifetime total will look
+const STOP_AFTER_EMPTY_MONTHS = 6; // a run this long means we are past the first release
+const RETRY_EMPTY_MONTHS = 3; // an empty month older than this will stay empty
 
 const { ASC_KEY_ID, ASC_ISSUER_ID, ASC_PRIVATE_KEY, ASC_VENDOR_NUMBER } = process.env;
 
@@ -222,35 +225,40 @@ function parseTsv(tsv) {
   });
 }
 
-/** The filter[version] spelling this account accepts, once one has worked. */
-let workingVersion;
+/** The filter[version] spelling this account accepts, per report frequency. */
+const workingVersion = {};
 
-async function reportForDay(day) {
+/**
+ * One Sales and Trends report. `date` is YYYY-MM-DD for DAILY and YYYY-MM for
+ * MONTHLY. Returns published:false when Apple has no report for that period.
+ */
+async function fetchReport(frequency, date) {
   const base = {
-    "filter[frequency]": "DAILY",
+    "filter[frequency]": frequency,
     "filter[reportType]": "SALES",
     "filter[reportSubType]": "SUMMARY",
     "filter[vendorNumber]": ASC_VENDOR_NUMBER,
-    "filter[reportDate]": day,
+    "filter[reportDate]": date,
   };
 
   // Apple has required filter[version] on some accounts and rejected it on
   // others, so try the documented values and then without it. Once a spelling
   // has worked, reuse it: a later 400 then means Apple has no report for that
-  // date, and there is no point asking twice more to find that out.
+  // period, and there is no point asking twice more to find that out.
   let detail = "";
-  const spellings = workingVersion === undefined ? ["1_1", "1_0", null] : [workingVersion];
+  const known = workingVersion[frequency];
+  const spellings = known === undefined ? ["1_1", "1_0", null] : [known];
 
   for (const version of spellings) {
     const params = new URLSearchParams(base);
     if (version) params.set("filter[version]", version);
 
     const res = await ascGet(`/v1/salesReports?${params}`, "application/a-gzip");
-    if (res.status === 404) return { day, rows: [], published: false };
+    if (res.status === 404) return { date, rows: [], published: false };
     if (res.ok) {
-      workingVersion = version;
+      workingVersion[frequency] = version;
       const buf = Buffer.from(await res.arrayBuffer());
-      return { day, rows: parseTsv(gunzipSync(buf).toString("utf8")), published: true };
+      return { date, rows: parseTsv(gunzipSync(buf).toString("utf8")), published: true };
     }
 
     const body = await res.text().catch(() => "");
@@ -262,10 +270,10 @@ async function reportForDay(day) {
     detail = body;
   }
 
-  // Every spelling came back 400. Apple answers that way for a date it has no
-  // report for at all — days before the first app shipped, and quiet days — so
-  // this is an ordinary empty day, not a failure.
-  return { day, rows: [], published: false, detail };
+  // Every spelling came back 400. Apple answers that way for a period it has
+  // no report for at all — before the first app shipped, and quiet spells — so
+  // this is an ordinary empty period, not a failure.
+  return { date, rows: [], published: false, detail };
 }
 
 function summarise(rows) {
@@ -337,7 +345,7 @@ if (!ASC_VENDOR_NUMBER) {
       continue;
     }
     try {
-      const report = await reportForDay(day);
+      const report = await fetchReport("DAILY", day);
       const { first, re, perApp } = summarise(report.rows);
       daily.push({
         date: day,
@@ -371,6 +379,104 @@ if (!ASC_VENDOR_NUMBER) {
 
 daily.sort((a, b) => (a.date < b.date ? -1 : 1));
 
+/* -------------------------------------------------------------- lifetime */
+
+const monthKey = (d) => d.toISOString().slice(0, 7);
+const thisMonth = monthKey(new Date());
+
+/** The months before this one, newest first. */
+function previousMonths(count) {
+  const anchor = new Date();
+  anchor.setUTCDate(1);
+  anchor.setUTCHours(12, 0, 0, 0);
+  return Array.from({ length: count }, (_, i) => {
+    const m = new Date(anchor);
+    m.setUTCMonth(m.getUTCMonth() - (i + 1));
+    return monthKey(m);
+  });
+}
+
+const knownMonths = new Map(Object.entries(previous?.monthly ?? {}));
+const monthly = {};
+
+// Lifetime comes from monthly reports, not daily ones: one request a month
+// instead of one a day, so the whole history costs a handful of calls.
+if (ASC_VENDOR_NUMBER && !downloadsError) {
+  console.log("Reading monthly totals...");
+  let emptyRun = 0;
+  let fetched = 0;
+
+  for (const [index, month] of previousMonths(MAX_MONTHS).entries()) {
+    const cached = knownMonths.get(month);
+    // A published month never changes again. An empty one older than a few
+    // months is from before the first release and will stay empty.
+    const settled = cached && (cached.published || index >= RETRY_EMPTY_MONTHS);
+
+    let entry = cached;
+    if (!settled) {
+      try {
+        const report = await fetchReport("MONTHLY", month);
+        const { first, re, perApp } = summarise(report.rows);
+        entry = { firstTime: first, redownloads: re, published: report.published, perApp };
+        fetched++;
+      } catch (err) {
+        console.error(`  ${month}: ${err.message}`);
+        entry ??= { firstTime: 0, redownloads: 0, published: false, perApp: {} };
+      }
+    }
+
+    monthly[month] = entry;
+    emptyRun = entry.published ? 0 : emptyRun + 1;
+    if (emptyRun >= STOP_AFTER_EMPTY_MONTHS) break;
+  }
+  console.log(`  ${Object.keys(monthly).length} month(s), ${fetched} fetched`);
+
+  // Early in a new month Apple has not published last month's report yet. The
+  // daily window still reaches most of it, so fill from there rather than drop
+  // a whole month out of the lifetime total. The monthly report replaces this
+  // as soon as it appears.
+  const lastMonth = previousMonths(1)[0];
+  if (monthly[lastMonth] && !monthly[lastMonth].published) {
+    const days = daily.filter((d) => d.date.startsWith(lastMonth) && d.published);
+    if (days.length) {
+      monthly[lastMonth] = {
+        firstTime: days.reduce((s, d) => s + d.firstTime, 0),
+        redownloads: days.reduce((s, d) => s + d.redownloads, 0),
+        published: false,
+        fromDaily: true,
+        perApp: days.reduce((acc, d) => {
+          for (const [k, v] of Object.entries(d.perApp ?? {})) {
+            acc[k] ??= { first: 0, re: 0 };
+            acc[k].first += v.first ?? 0;
+            acc[k].re += v.re ?? 0;
+          }
+          return acc;
+        }, {}),
+      };
+    }
+  }
+}
+
+// The current month is never in the monthly reports, so it comes from daily.
+const monthToDate = daily.filter((d) => d.date.startsWith(thisMonth));
+
+const sumMonths = (pick) => Object.values(monthly).reduce((s, m) => s + (pick(m) || 0), 0);
+
+const lifetime = {
+  firstTime:
+    sumMonths((m) => m.firstTime) + monthToDate.reduce((s, d) => s + (d.firstTime || 0), 0),
+  redownloads:
+    sumMonths((m) => m.redownloads) + monthToDate.reduce((s, d) => s + (d.redownloads || 0), 0),
+  // True once we walked back far enough to run out of reports, so the figure
+  // really does reach the first release rather than stopping at a cap.
+  complete: Object.keys(monthly).length < MAX_MONTHS,
+  since: Object.entries(monthly).filter(([, m]) => m.published || m.fromDaily).map(([k]) => k).sort()[0] ?? thisMonth,
+};
+
+const appLifetime = (appleId, sku) =>
+  sumMonths((m) => m.perApp?.[appleId]?.first ?? m.perApp?.[sku]?.first ?? 0) +
+  monthToDate.reduce((s, d) => s + (d.perApp?.[appleId]?.first ?? d.perApp?.[sku]?.first ?? 0), 0);
+
 const windowSum = (days, pick) =>
   daily.slice(-days).reduce((sum, d) => sum + (pick(d) || 0), 0);
 
@@ -389,6 +495,7 @@ for (const app of apps) {
     latestDay: latest ? (latest.perApp?.[app.appleId]?.first ?? latest.perApp?.[app.sku]?.first ?? 0) : null,
     last7: perAppWindow(app.appleId, app.sku, 7),
     last30: perAppWindow(app.appleId, app.sku, 30),
+    lifetime: appLifetime(app.appleId, app.sku),
   };
 }
 
@@ -402,9 +509,14 @@ const data = {
     last7: windowSum(7, (d) => d.firstTime),
     last30: windowSum(30, (d) => d.firstTime),
     redownloads7: windowSum(7, (d) => d.redownloads),
+    lifetime: lifetime.firstTime,
+    lifetimeRedownloads: lifetime.redownloads,
   },
+  lifetime,
   apps: apps.map(({ sku, statusCode, ...rest }) => rest),
-  daily: daily.map(({ perApp, ...rest }) => rest),
+  // perApp is kept because this file is also the cache the next run reads.
+  daily,
+  monthly,
   ...(downloadsError ? { downloadsError } : {}),
   note: "Apple publishes each day's sales report the next morning, so today is never included.",
 };
