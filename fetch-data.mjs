@@ -318,6 +318,10 @@ function isSettled(cached, index) {
   if (!cached) return false;
   if (index < ALWAYS_REFETCH) return false;
   if (!cached.published) return index >= RETRY_UNPUBLISHED_WITHIN;
+  // A day written by an older version of this script can be missing its
+  // per-app split. Trusting it would quietly drop those downloads from every
+  // per-app total, so fetch it again instead.
+  if (!cached.perApp) return false;
   return true;
 }
 
