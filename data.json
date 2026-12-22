@@ -1,10 +1,10 @@
 {
-  "updated": "2026-12-22T14:01:30.860Z",
-  "latestDay": null,
+  "updated": "2026-12-22T14:08:10.538Z",
+  "latestDay": "2026-12-20",
   "totals": {
-    "latestDay": null,
-    "last7": 0,
-    "last30": 0,
+    "latestDay": 8,
+    "last7": 10,
+    "last30": 10,
     "redownloads7": 0
   },
   "apps": [
@@ -17,23 +17,9 @@
       "status": "Ready For Distribution",
       "live": true,
       "downloads": {
-        "latestDay": null,
-        "last7": 0,
-        "last30": 0
-      }
-    },
-    {
-      "appleId": "6849632904",
-      "name": "Dotto Daily",
-      "bundleId": "com.dottogames.daily",
-      "version": "1.0.0",
-      "platform": "IOS",
-      "status": "Prepare For Submission",
-      "live": false,
-      "downloads": {
-        "latestDay": null,
-        "last7": 0,
-        "last30": 0
+        "latestDay": 5,
+        "last7": 7,
+        "last30": 7
       }
     },
     {
@@ -45,13 +31,77 @@
       "status": "Prepare For Submission",
       "live": false,
       "downloads": {
-        "latestDay": null,
+        "latestDay": 3,
+        "last7": 3,
+        "last30": 3
+      }
+    },
+    {
+      "appleId": "6849632904",
+      "name": "Dotto Daily",
+      "bundleId": "com.dottogames.daily",
+      "version": "1.0.0",
+      "platform": "IOS",
+      "status": "Prepare For Submission",
+      "live": false,
+      "downloads": {
+        "latestDay": 0,
         "last7": 0,
         "last30": 0
       }
     }
   ],
-  "daily": [],
-  "downloadsError": "No vendor number set, so download numbers are unavailable.",
+  "daily": [
+    {
+      "date": "2026-12-15",
+      "firstTime": 1,
+      "redownloads": 0,
+      "total": 1,
+      "published": true
+    },
+    {
+      "date": "2026-12-16",
+      "firstTime": 1,
+      "redownloads": 0,
+      "total": 1,
+      "published": true
+    },
+    {
+      "date": "2026-12-17",
+      "firstTime": 0,
+      "redownloads": 0,
+      "total": 0,
+      "published": false
+    },
+    {
+      "date": "2026-12-18",
+      "firstTime": 0,
+      "redownloads": 0,
+      "total": 0,
+      "published": false
+    },
+    {
+      "date": "2026-12-19",
+      "firstTime": 0,
+      "redownloads": 0,
+      "total": 0,
+      "published": false
+    },
+    {
+      "date": "2026-12-20",
+      "firstTime": 8,
+      "redownloads": 0,
+      "total": 8,
+      "published": true
+    },
+    {
+      "date": "2026-12-21",
+      "firstTime": 0,
+      "redownloads": 0,
+      "total": 0,
+      "published": false
+    }
+  ],
+  "downloadsError": "Could not read the sales report for 2026-12-12.",
   "note": "Apple publishes each day's sales report the next morning, so today is never included."
 }
