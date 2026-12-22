@@ -1,0 +1,57 @@
+{
+  "updated": "2026-12-22T14:01:30.860Z",
+  "latestDay": null,
+  "totals": {
+    "latestDay": null,
+    "last7": 0,
+    "last30": 0,
+    "redownloads7": 0
+  },
+  "apps": [
+    {
+      "appleId": "6839760961",
+      "name": "BELRA: Level Up Your Life",
+      "bundleId": "app.belra.mobile",
+      "version": "1.0.1",
+      "platform": "IOS",
+      "status": "Ready For Distribution",
+      "live": true,
+      "downloads": {
+        "latestDay": null,
+        "last7": 0,
+        "last30": 0
+      }
+    },
+    {
+      "appleId": "6849632904",
+      "name": "Dotto Daily",
+      "bundleId": "com.dottogames.daily",
+      "version": "1.0.0",
+      "platform": "IOS",
+      "status": "Prepare For Submission",
+      "live": false,
+      "downloads": {
+        "latestDay": null,
+        "last7": 0,
+        "last30": 0
+      }
+    },
+    {
+      "appleId": "6848826577",
+      "name": "Dotto: Dots and Boxes",
+      "bundleId": "com.dottogames.dotto",
+      "version": "1.0.1",
+      "platform": "IOS",
+      "status": "Prepare For Submission",
+      "live": false,
+      "downloads": {
+        "latestDay": null,
+        "last7": 0,
+        "last30": 0
+      }
+    }
+  ],
+  "daily": [],
+  "downloadsError": "No vendor number set, so download numbers are unavailable.",
+  "note": "Apple publishes each day's sales report the next morning, so today is never included."
+}
