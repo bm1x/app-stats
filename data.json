@@ -1,8 +1,8 @@
 {
-  "updated": "2026-12-25T07:38:36.920Z",
-  "latestDay": "2026-12-22",
+  "updated": "2026-12-25T19:17:39.775Z",
+  "latestDay": "2026-12-24",
   "totals": {
-    "latestDay": 1,
+    "latestDay": 0,
     "last7": 11,
     "last30": 13,
     "redownloads7": 0,
@@ -46,7 +46,7 @@
       "pendingStatus": "Prepare For Submission",
       "status": "Prepare For Submission · 1.0.0 live",
       "downloads": {
-        "latestDay": 1,
+        "latestDay": 0,
         "last7": 5,
         "last30": 5,
         "lifetime": 5
@@ -322,7 +322,7 @@
       "firstTime": 0,
       "redownloads": 0,
       "total": 0,
-      "published": false,
+      "published": true,
       "perApp": {}
     }
   ],
