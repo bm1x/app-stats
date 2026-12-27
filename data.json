@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-26T22:46:03.600Z",
+  "updated": "2026-12-27T07:07:48.961Z",
   "latestDay": "2026-12-25",
   "totals": {
     "latestDay": 1,
@@ -72,13 +72,6 @@
     }
   ],
   "daily": [
-    {
-      "date": "2026-11-26",
-      "firstTime": 0,
-      "redownloads": 0,
-      "total": 0,
-      "published": false
-    },
     {
       "date": "2026-11-27",
       "firstTime": 0,
@@ -330,6 +323,14 @@
           "re": 0
         }
       }
+    },
+    {
+      "date": "2026-12-26",
+      "firstTime": 0,
+      "redownloads": 0,
+      "total": 0,
+      "published": false,
+      "perApp": {}
     }
   ],
   "monthly": {
