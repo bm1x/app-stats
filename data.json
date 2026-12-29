@@ -1,9 +1,9 @@
 {
-  "updated": "2026-12-28T23:20:42.615Z",
+  "updated": "2026-12-29T08:17:15.621Z",
   "latestDay": "2026-12-27",
   "totals": {
     "latestDay": 1,
-    "last7": 5,
+    "last7": 3,
     "last30": 15,
     "redownloads7": 0,
     "lifetime": 15,
@@ -29,7 +29,7 @@
       "status": "Live on the App Store",
       "downloads": {
         "latestDay": 1,
-        "last7": 3,
+        "last7": 2,
         "last30": 10,
         "lifetime": 10
       }
@@ -47,7 +47,7 @@
       "status": "Prepare For Submission · 1.0.0 live",
       "downloads": {
         "latestDay": 0,
-        "last7": 2,
+        "last7": 1,
         "last30": 5,
         "lifetime": 5
       }
@@ -72,13 +72,6 @@
     }
   ],
   "daily": [
-    {
-      "date": "2026-11-28",
-      "firstTime": 0,
-      "redownloads": 0,
-      "total": 0,
-      "published": false
-    },
     {
       "date": "2026-11-29",
       "firstTime": 0,
@@ -337,6 +330,14 @@
           "re": 0
         }
       }
+    },
+    {
+      "date": "2026-12-28",
+      "firstTime": 0,
+      "redownloads": 0,
+      "total": 0,
+      "published": false,
+      "perApp": {}
     }
   ],
   "monthly": {
