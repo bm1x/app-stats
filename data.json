@@ -1,16 +1,16 @@
 {
-  "updated": "2026-12-29T08:17:15.621Z",
-  "latestDay": "2026-12-27",
+  "updated": "2026-12-29T20:45:47.030Z",
+  "latestDay": "2026-12-28",
   "totals": {
     "latestDay": 1,
-    "last7": 3,
-    "last30": 15,
+    "last7": 4,
+    "last30": 16,
     "redownloads7": 0,
-    "lifetime": 15,
+    "lifetime": 16,
     "lifetimeRedownloads": 0
   },
   "lifetime": {
-    "firstTime": 15,
+    "firstTime": 16,
     "redownloads": 0,
     "complete": true,
     "since": "2026-12"
@@ -28,7 +28,7 @@
       "pendingStatus": null,
       "status": "Live on the App Store",
       "downloads": {
-        "latestDay": 1,
+        "latestDay": 0,
         "last7": 2,
         "last30": 10,
         "lifetime": 10
@@ -46,10 +46,10 @@
       "pendingStatus": "Prepare For Submission",
       "status": "Prepare For Submission · 1.0.0 live",
       "downloads": {
-        "latestDay": 0,
-        "last7": 1,
-        "last30": 5,
-        "lifetime": 5
+        "latestDay": 1,
+        "last7": 2,
+        "last30": 6,
+        "lifetime": 6
       }
     },
     {
@@ -333,11 +333,16 @@
     },
     {
       "date": "2026-12-28",
-      "firstTime": 0,
+      "firstTime": 1,
       "redownloads": 0,
-      "total": 0,
-      "published": false,
-      "perApp": {}
+      "total": 1,
+      "published": true,
+      "perApp": {
+        "6848826577": {
+          "first": 1,
+          "re": 0
+        }
+      }
     }
   ],
   "monthly": {
