@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-31T20:30:54.591Z",
+  "updated": "2027-01-01T08:10:18.256Z",
   "latestDay": "2026-12-28",
   "totals": {
     "latestDay": 1,
@@ -72,13 +72,6 @@
     }
   ],
   "daily": [
-    {
-      "date": "2026-12-01",
-      "firstTime": 0,
-      "redownloads": 0,
-      "total": 0,
-      "published": false
-    },
     {
       "date": "2026-12-02",
       "firstTime": 0,
@@ -345,9 +338,33 @@
       "total": 0,
       "published": false,
       "perApp": {}
+    },
+    {
+      "date": "2026-12-31",
+      "firstTime": 0,
+      "redownloads": 0,
+      "total": 0,
+      "published": false,
+      "perApp": {}
     }
   ],
   "monthly": {
+    "2026-12": {
+      "firstTime": 16,
+      "redownloads": 0,
+      "published": false,
+      "fromDaily": true,
+      "perApp": {
+        "6839760961": {
+          "first": 10,
+          "re": 0
+        },
+        "6848826577": {
+          "first": 6,
+          "re": 0
+        }
+      }
+    },
     "2026-11": {
       "firstTime": 0,
       "redownloads": 0,
@@ -373,12 +390,6 @@
       "perApp": {}
     },
     "2026-07": {
-      "firstTime": 0,
-      "redownloads": 0,
-      "published": false,
-      "perApp": {}
-    },
-    "2026-06": {
       "firstTime": 0,
       "redownloads": 0,
       "published": false,
