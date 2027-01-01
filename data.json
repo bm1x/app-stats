@@ -1,5 +1,5 @@
 {
-  "updated": "2027-01-01T08:10:18.256Z",
+  "updated": "2027-01-01T20:50:45.596Z",
   "latestDay": "2026-12-28",
   "totals": {
     "latestDay": 1,
@@ -24,9 +24,9 @@
       "platform": "IOS",
       "live": true,
       "liveVersion": "1.1.0",
-      "pendingVersion": null,
-      "pendingStatus": null,
-      "status": "Live on the App Store",
+      "pendingVersion": "1.2.0",
+      "pendingStatus": "Waiting For Review",
+      "status": "Waiting For Review · 1.1.0 live",
       "downloads": {
         "latestDay": 0,
         "last7": 2,
