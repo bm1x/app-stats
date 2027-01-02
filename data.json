@@ -1,9 +1,9 @@
 {
-  "updated": "2027-01-01T20:50:45.596Z",
+  "updated": "2027-01-02T07:41:52.018Z",
   "latestDay": "2026-12-28",
   "totals": {
     "latestDay": 1,
-    "last7": 3,
+    "last7": 2,
     "last30": 16,
     "redownloads7": 0,
     "lifetime": 16,
@@ -29,7 +29,7 @@
       "status": "Waiting For Review · 1.1.0 live",
       "downloads": {
         "latestDay": 0,
-        "last7": 2,
+        "last7": 1,
         "last30": 10,
         "lifetime": 10
       }
@@ -72,13 +72,6 @@
     }
   ],
   "daily": [
-    {
-      "date": "2026-12-02",
-      "firstTime": 0,
-      "redownloads": 0,
-      "total": 0,
-      "published": false
-    },
     {
       "date": "2026-12-03",
       "firstTime": 0,
@@ -341,6 +334,14 @@
     },
     {
       "date": "2026-12-31",
+      "firstTime": 0,
+      "redownloads": 0,
+      "total": 0,
+      "published": false,
+      "perApp": {}
+    },
+    {
+      "date": "2027-01-01",
       "firstTime": 0,
       "redownloads": 0,
       "total": 0,
